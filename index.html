@@ -1,0 +1,374 @@
+﻿Here is the complete **1-file HTML code** that displays the historical details and icons **directly on the 3D map itself** (as a pinned floating card over the exact geographic coordinates) as well as in the control panel.
+
+### What Was Fixed to Render Cards Directly on the 3D Globe:
+
+1. **Globe Coordinate Alignment:** Removed top-level `dir="rtl"` from the `<body>` element (which was causing `Globe.gl` to calculate 2D projection pixels from the right side of the screen instead of the left) and scoped `direction: rtl;` strictly inside the popup card CSS.
+2. **Altitude Elevation (`htmlAltitude`):** Elevated the card altitude slightly above the globe surface (`0.05`) so it never clips into the 3D sphere terrain when panning or rotating.
+3. **Card Anchor Positioning:** Used `transform: translate(-50%, -110%)` on the map popup element so it floats naturally right above the highlighted kingdom region.
+
+---
+
+### `index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Globe - Ancient Egyptian Kingdoms</title>
+
+  <!-- Load Globe.gl Library -->
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.28.1/dist/globe.gl.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #030712;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      color: #ffffff;
+      width: 100vw;
+      height: 100vh;
+      direction: ltr; /* Keeps Globe.gl pixel projection math 100% accurate */
+    }
+
+    #globeViz {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    /* Fixed Sidebar UI Panel */
+    .controls-panel {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 20px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      direction: rtl;
+      text-align: right;
+    }
+
+    .controls-panel h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .controls-panel p {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn {
+      width: 100%;
+      border: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+    }
+
+    .btn-north {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+    }
+
+    .btn-south {
+      background: linear-gradient(135deg, #d97706, #eab308);
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
+      color: #000000;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+    }
+
+    /* Floating Card Rendered DIRECTLY ON THE 3D MAP */
+    .map-popup-card {
+      direction: rtl;
+      text-align: right;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 14px;
+      padding: 14px 16px;
+      min-width: 220px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+      transform: translate(-50%, -110%); /* Centers pin above coordinate point */
+      pointer-events: auto;
+      white-space: nowrap;
+    }
+
+    .map-popup-card.north-card {
+      border: 2px solid #ef4444;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.6);
+    }
+
+    .map-popup-card.south-card {
+      border: 2px solid #eab308;
+      box-shadow: 0 0 25px rgba(234, 179, 8, 0.6);
+    }
+
+    .map-popup-card h2 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      text-align: center;
+    }
+
+    .north-card h2 {
+      color: #fca5a5;
+      border-bottom: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .south-card h2 {
+      color: #fef08a;
+      border-bottom: 1px solid rgba(234, 179, 8, 0.4);
+    }
+
+    .map-info-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .map-info-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .north-card .map-info-item { color: #fecaca; }
+    .south-card .map-info-item { color: #fef9c3; }
+
+    .map-info-item .icon {
+      font-size: 1.1rem;
+      margin-right: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Globe Viewport -->
+  <div id="globeViz"></div>
+
+  <!-- Sidebar Controls -->
+  <div class="controls-panel">
+    <h1>خريطة أقاليم مصر القديمة</h1>
+    <p>اضغط على أحد الأزرار لعرض المملكة مع تفاصيلها مباشرة على الخريطة:</p>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" id="zoomEgyptBtn">
+        <span>1. التكبير إلى مصر</span> 🇪🇬
+      </button>
+
+      <button class="btn btn-north" id="highlightNorthBtn">
+        <span>2. مملكة الشمال</span> 🔴
+      </button>
+
+      <button class="btn btn-south" id="highlightSouthBtn">
+        <span>3. مملكة الجنوب</span> 🟡
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Geographic Coordinates
+    const EGYPT_CENTER = { lat: 26.8, lng: 30.8 };
+    const NORTH_CENTER = { lat: 30.5, lng: 31.0 };
+    const SOUTH_CENTER = { lat: 24.8, lng: 32.2 };
+
+    // GeoJSON Boundary Polygons [Longitude, Latitude]
+    const northEgyptFeature = {
+      type: 'Feature',
+      properties: { color: 'rgba(239, 68, 68, 0.65)' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [[
+          [29.0, 31.5],
+          [34.0, 31.5],
+          [33.5, 28.0],
+          [29.0, 28.0],
+          [29.0, 31.5]
+        ]]
+      }
+    };
+
+    const southEgyptFeature = {
+      type: 'Feature',
+      properties: { color: 'rgba(234, 179, 8, 0.65)' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [[
+          [29.0, 28.0],
+          [35.0, 28.0],
+          [36.0, 22.0],
+          [29.0, 22.0],
+          [29.0, 28.0]
+        ]]
+      }
+    };
+
+    // Initialize 3D Globe Instance
+    const world = Globe()(document.getElementById('globeViz'))
+      .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
+      .backgroundImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/night-sky.png')
+      .showGraticules(true)
+      
+      // Polygon Highlight Layer
+      .polygonsData([])
+      .polygonCapColor(d => d.properties.color)
+      .polygonSideColor(() => 'rgba(255, 255, 255, 0.15)')
+      .polygonStrokeColor(() => '#ffffff')
+      .polygonAltitude(0.015)
+
+      // On-Map HTML Elements Layer
+      .htmlElementsData([])
+      .htmlElement(d => {
+        const el = document.createElement('div');
+        el.innerHTML = d.html;
+        return el;
+      })
+      .htmlAltitude(0.05)
+      .htmlTransitionDuration(1000);
+
+    world.globeMaterial().color.set('#1e293b');
+    world.controls().autoRotate = true;
+    world.controls().autoRotateSpeed = 0.6;
+
+    // Movement Helper
+    function moveCamera(coords, altitude = 0.45) {
+      world.controls().autoRotate = false;
+      world.pointOfView({ lat: coords.lat, lng: coords.lng, altitude: altitude }, 1800);
+    }
+
+    // Button 1: Zoom to Egypt (Reset)
+    document.getElementById('zoomEgyptBtn').addEventListener('click', () => {
+      moveCamera(EGYPT_CENTER, 0.45);
+      world.polygonsData([]);
+      world.htmlElementsData([]);
+    });
+
+    // Button 2: Kingdom of the North (Lower Egypt)
+    document.getElementById('highlightNorthBtn').addEventListener('click', () => {
+      moveCamera(NORTH_CENTER, 0.36);
+      world.polygonsData([northEgyptFeature]);
+
+      // Render Card DIRECTLY on the Map
+      world.htmlElementsData([{
+        lat: NORTH_CENTER.lat,
+        lng: NORTH_CENTER.lng,
+        html: `
+          <div class="map-popup-card north-card">
+            <h2>مملكة الشمال (مصر السفلى)</h2>
+            <div class="map-info-list">
+              <div class="map-info-item">
+                <span>العاصمة: بوتو</span>
+                <span class="icon">🏛️</span>
+              </div>
+              <div class="map-info-item">
+                <span>الشعار: نبات البردى</span>
+                <span class="icon">🌿</span>
+              </div>
+              <div class="map-info-item">
+                <span>التاج: التاج الأحمر</span>
+                <span class="icon">👑</span>
+              </div>
+              <div class="map-info-item">
+                <span>المعبود: ثعبان الكوبرا</span>
+                <span class="icon">🐍</span>
+              </div>
+            </div>
+          </div>
+        `
+      }]);
+    });
+
+    // Button 3: Kingdom of the South (Upper Egypt)
+    document.getElementById('highlightSouthBtn').addEventListener('click', () => {
+      moveCamera(SOUTH_CENTER, 0.36);
+      world.polygonsData([southEgyptFeature]);
+
+      // Render Card DIRECTLY on the Map
+      world.htmlElementsData([{
+        lat: SOUTH_CENTER.lat,
+        lng: SOUTH_CENTER.lng,
+        html: `
+          <div class="map-popup-card south-card">
+            <h2>مملكة الجنوب (مصر العليا)</h2>
+            <div class="map-info-list">
+              <div class="map-info-item">
+                <span>العاصمة: نخب (الكاب)</span>
+                <span class="icon">🏛️</span>
+              </div>
+              <div class="map-info-item">
+                <span>الشعار: زهرة اللوتس</span>
+                <span class="icon">🪷</span>
+              </div>
+              <div class="map-info-item">
+                <span>التاج: التاج الأبيض</span>
+                <span class="icon">⚪</span>
+              </div>
+              <div class="map-info-item">
+                <span>المعبود: أنثى النسر</span>
+                <span class="icon">🦅</span>
+              </div>
+            </div>
+          </div>
+        `
+      }]);
+    });
+
+    // Responsive Canvas Resize
+    window.addEventListener('resize', () => {
+      world.width(window.innerWidth);
+      world.height(window.innerHeight);
+    });
+  </script>
+</body>
+</html>
+
+```
